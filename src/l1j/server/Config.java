@@ -556,6 +556,11 @@ public final class Config {
 
 	public static boolean DK_BUFF;
 
+	/** -cdk / -haste / -brave (pcommands.properties) */
+	public static boolean CDK_ENABLED;
+	public static int CDK_POLY_ID;
+	public static int SPEED_BUFF_SECONDS;
+
 	/** Configuration files */
 	public static final String SERVER_CONFIG_FILE = "./config/server.properties";
 
@@ -1224,6 +1229,12 @@ public final class Config {
 					"PowerBuff", "False"));
 			DK_BUFF = Boolean.parseBoolean(pcommandSettings.getProperty(
 					"DkBuff", "False"));
+			CDK_ENABLED = Boolean.parseBoolean(pcommandSettings.getProperty(
+					"CDKEnabled", "True"));
+			CDK_POLY_ID = Integer.parseInt(pcommandSettings.getProperty(
+					"CDKPolyId", "3784").trim());
+			SPEED_BUFF_SECONDS = Integer.parseInt(pcommandSettings.getProperty(
+					"SpeedBuffSeconds", "7200").trim());
 
 		} catch (Exception e) {
 			_log.error(e.getLocalizedMessage(), e);

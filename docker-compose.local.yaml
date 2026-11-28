@@ -1,0 +1,45 @@
+# Local-only stack: database + game server, published on 127.0.0.1 only.
+# Use via ./start.sh (copies .env.template to .env on first run).
+services:
+  l1jdb:
+    image: mariadb:11.4
+    container_name: l1j-db-local
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: l1jdb
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - l1j-local-db:/var/lib/mysql
+      - ./db/l1jdb_m10.sql:/docker-entrypoint-initdb.d/01-l1jdb.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--su-mysql", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  l1jserver:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+    image: l1jserver:local
+    container_name: l1j-server-local
+    restart: unless-stopped
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      PASSWORD_SALT: ${PASSWORD_SALT}
+    volumes:
+      - ./config:/l1j/config
+      - ./logs:/l1j/log
+    ports:
+      - "127.0.0.1:2000:2000"
+    depends_on:
+      l1jdb:
+        condition: service_healthy
+
+volumes:
+  l1j-local-db:

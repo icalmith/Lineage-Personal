@@ -1,0 +1,35 @@
+# Local variant of Dockerfile: installs Ant from apt (no archive.apache.org download).
+# https://github.com/kmindi/openjdk-ant-docker/blob/master/Dockerfile
+FROM eclipse-temurin:11-jdk-focal AS builder
+
+# Install OpenJFX and wget
+RUN apt-get update && apt-get install -y --no-install-recommends ant openjfx
+
+RUN mkdir /l1j /l1j/emblem
+
+COPY lib /l1j/lib
+COPY build.xml /l1j
+COPY src /l1j/src
+
+WORKDIR /l1j
+RUN ant
+
+#### Runtime
+FROM gcr.io/distroless/java11-debian11
+
+EXPOSE 2000
+
+WORKDIR /l1j
+
+COPY maps /l1j/maps
+COPY data /l1j/data
+COPY lib /l1j/lib
+COPY config /l1j/config
+COPY --from=builder /l1j/l1jen.jar /l1j/l1jen.jar
+COPY --from=builder /l1j/emblem /l1j/emblem
+
+ENV JDK_JAVA_OPTIONS="-Djava.util.logging.config.file=config/log.properties -Xms1024m -Xmx1024m -cp l1jen.jar:lib/*"
+
+ENTRYPOINT [ "java" ]
+
+CMD [ "l1j.server.Server" ]
