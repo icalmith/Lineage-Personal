@@ -18,4 +18,3 @@
 
 ## Client-side limits
 - Animation speed is set by the client's sprite data. The server cannot make the client animate faster than haste/brave; a "2.5x" CDK needs a modified client.
-- Death Knight appearance (gfx 3784) must exist in your client's graphics files; verify in-game.
