@@ -18,3 +18,8 @@
 
 ## Client-side limits
 - Animation speed is set by the client's sprite data. The server cannot make the client animate faster than haste/brave; a "2.5x" CDK needs a modified client.
+
+## Faster Crack Death Knight (optional, needs client support)
+`db/optional/cdk_polymorph.sql` copies the original Death Knight (gfx 3784) to gfx 13784 with 2.5x faster action timing and a level-1 polymorph row. Apply it with:
+`docker exec -i l1j-db-local mariadb -ul1j -pl1j l1jdb < db/optional/cdk_polymorph.sql`
+Then set `CDKPolyId = 13784` and restart. Do this only if your client has gfx 13784 (a copy of 3784 with the same faster timing); otherwise leave the default 3784.
