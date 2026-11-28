@@ -560,6 +560,7 @@ public final class Config {
 	public static boolean CDK_ENABLED;
 	public static int CDK_POLY_ID;
 	public static int SPEED_BUFF_SECONDS;
+	public static boolean SPEED_TEST_ENABLED;
 
 	/** Configuration files */
 	public static final String SERVER_CONFIG_FILE = "./config/server.properties";
@@ -1235,6 +1236,8 @@ public final class Config {
 					"CDKPolyId", "3784").trim());
 			SPEED_BUFF_SECONDS = Integer.parseInt(pcommandSettings.getProperty(
 					"SpeedBuffSeconds", "7200").trim());
+			SPEED_TEST_ENABLED = Boolean.parseBoolean(pcommandSettings.getProperty(
+					"SpeedTestEnabled", "False"));
 
 		} catch (Exception e) {
 			_log.error(e.getLocalizedMessage(), e);

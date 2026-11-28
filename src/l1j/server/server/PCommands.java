@@ -45,6 +45,7 @@ import static l1j.server.server.model.skill.L1SkillId.STORM_SHOT;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.StringTokenizer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +65,8 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.skill.L1BuffUtil;
 import l1j.server.server.model.skill.L1SkillUse;
+import l1j.server.server.serverpackets.S_SkillBrave;
+import l1j.server.server.serverpackets.S_SkillHaste;
 import l1j.server.server.serverpackets.S_SystemMessage;
 
 public class PCommands {
@@ -145,6 +148,8 @@ public class PCommands {
 				speedBuff(player, true, false);
 			} else if (cmd2.equalsIgnoreCase("brave")) {
 				speedBuff(player, false, true);
+			} else if (cmd2.startsWith("speedtest")) {
+				speedTest(player, cmd2);
 			} else if (cmd2.startsWith("buff")) {
 				buff(player);
 			} else if (cmd2.startsWith("dkbuff")) {
@@ -313,6 +318,36 @@ public class PCommands {
 		}
 		if (brave) {
 			L1BuffUtil.brave(player, ms);
+		}
+	}
+
+	/**
+	 * Experimental: sends a raw haste or brave state code to the client, bypassing
+	 * the one-brave-slot logic, to see how the client reacts. Usage: -speedtest
+	 * haste|brave code (code 0 clears).
+	 */
+	private void speedTest(L1PcInstance player, String cmd2) {
+		if (!Config.SPEED_TEST_ENABLED || !canUseSpeedCommand(player)) {
+			return;
+		}
+		try {
+			StringTokenizer st = new StringTokenizer(cmd2);
+			st.nextToken();
+			String type = st.nextToken();
+			int code = Integer.parseInt(st.nextToken());
+			int secs = code == 0 ? 0 : Config.SPEED_BUFF_SECONDS;
+			if (type.equalsIgnoreCase("haste")) {
+				player.sendPackets(new S_SkillHaste(player.getId(), code, secs));
+				player.broadcastPacket(new S_SkillHaste(player.getId(), code, 0));
+			} else if (type.equalsIgnoreCase("brave")) {
+				player.sendPackets(new S_SkillBrave(player.getId(), code, secs));
+				player.broadcastPacket(new S_SkillBrave(player.getId(), code, 0));
+			} else {
+				throw new IllegalArgumentException();
+			}
+			player.sendPackets(new S_SystemMessage("Sent " + type + " code " + code));
+		} catch (Exception e) {
+			player.sendPackets(new S_SystemMessage("Usage: -speedtest haste|brave <code>"));
 		}
 	}
 
