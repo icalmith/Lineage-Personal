@@ -37,6 +37,7 @@ import static l1j.server.server.model.skill.L1SkillId.NATURES_TOUCH;
 import static l1j.server.server.model.skill.L1SkillId.PHYSICAL_ENCHANT_DEX;
 import static l1j.server.server.model.skill.L1SkillId.PHYSICAL_ENCHANT_STR;
 import static l1j.server.server.model.skill.L1SkillId.PURIFY_STONE;
+import static l1j.server.server.model.skill.L1SkillId.SHAPE_CHANGE;
 import static l1j.server.server.model.skill.L1SkillId.SHIELD;
 import static l1j.server.server.model.skill.L1SkillId.SHOCK_STUN;
 import static l1j.server.server.model.skill.L1SkillId.STORM_SHOT;
@@ -44,6 +45,7 @@ import static l1j.server.server.model.skill.L1SkillId.STORM_SHOT;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.StringTokenizer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,13 +56,17 @@ import l1j.server.server.datatables.LogReporterTable;
 import l1j.server.server.datatables.NpcSpawnTable;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Object;
+import l1j.server.server.model.L1PolyMorph;
 import l1j.server.server.model.L1Teleport;
 import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1BoardInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.skill.L1BuffUtil;
 import l1j.server.server.model.skill.L1SkillUse;
+import l1j.server.server.serverpackets.S_SkillBrave;
+import l1j.server.server.serverpackets.S_SkillHaste;
 import l1j.server.server.serverpackets.S_SystemMessage;
 
 public class PCommands {
@@ -81,7 +87,7 @@ public class PCommands {
 	private static final S_SystemMessage DropHelp = new S_SystemMessage(
 			"-drop [all|mine|party] [on|off] toggles drop messages.");
 	private static final S_SystemMessage CommandsHelp = new S_SystemMessage(
-			"-rank, -warp 1-10, -karma, -buff, -bug, -drop, -help, -dkbuff, -dmg, -potions, -report");
+			"-rank, -warp 1-10, -karma, -buff, -bug, -drop, -help, -dkbuff, -dmg, -potions, -report, -cdk, -haste, -brave");
 	private static final S_SystemMessage CommandsHelpNoBuff = new S_SystemMessage(
 			"-rank, -warp 1-10, -karma, -bug, -drop, -help");
 	private static final S_SystemMessage NoBuff = new S_SystemMessage(
@@ -136,6 +142,14 @@ public class PCommands {
 		try {
 			if (cmd2.equalsIgnoreCase("help")) {
 				showPHelp(player);
+			} else if (cmd2.equalsIgnoreCase("cdk")) {
+				cdk(player);
+			} else if (cmd2.equalsIgnoreCase("haste")) {
+				speedBuff(player, true, false);
+			} else if (cmd2.equalsIgnoreCase("brave")) {
+				speedBuff(player, false, true);
+			} else if (cmd2.startsWith("speedtest")) {
+				speedTest(player, cmd2);
 			} else if (cmd2.startsWith("buff")) {
 				buff(player);
 			} else if (cmd2.startsWith("dkbuff")) {
@@ -287,6 +301,75 @@ public class PCommands {
 			skillUse.handleCommands(player, BuffSkills[i], player.getId(),
 					player.getX(), player.getY(), null, 0,
 					L1SkillUse.TYPE_SPELLSC);
+	}
+
+	private boolean canUseSpeedCommand(L1PcInstance player) {
+		return Config.PLAYER_COMMANDS && !player.isDead() && !player.isParalyzed()
+				&& !player.isSleeped() && !player.isPrivateShop();
+	}
+
+	private void speedBuff(L1PcInstance player, boolean haste, boolean brave) {
+		if (!canUseSpeedCommand(player)) {
+			return;
+		}
+		int ms = Config.SPEED_BUFF_SECONDS * 1000;
+		if (haste) {
+			L1BuffUtil.haste(player, ms);
+		}
+		if (brave) {
+			L1BuffUtil.brave(player, ms);
+		}
+	}
+
+	/**
+	 * Experimental: sends a raw haste or brave state code to the client, bypassing
+	 * the one-brave-slot logic, to see how the client reacts. Usage: -speedtest
+	 * haste|brave code (code 0 clears).
+	 */
+	private void speedTest(L1PcInstance player, String cmd2) {
+		if (!Config.SPEED_TEST_ENABLED || !canUseSpeedCommand(player)) {
+			return;
+		}
+		try {
+			StringTokenizer st = new StringTokenizer(cmd2);
+			st.nextToken();
+			String type = st.nextToken();
+			int code = Integer.parseInt(st.nextToken());
+			int secs = code == 0 ? 0 : Config.SPEED_BUFF_SECONDS;
+			if (type.equalsIgnoreCase("haste")) {
+				player.sendPackets(new S_SkillHaste(player.getId(), code, secs));
+				player.broadcastPacket(new S_SkillHaste(player.getId(), code, 0));
+			} else if (type.equalsIgnoreCase("brave")) {
+				player.sendPackets(new S_SkillBrave(player.getId(), code, secs));
+				player.broadcastPacket(new S_SkillBrave(player.getId(), code, 0));
+			} else {
+				throw new IllegalArgumentException();
+			}
+			player.sendPackets(new S_SystemMessage("Sent " + type + " code " + code));
+		} catch (Exception e) {
+			player.sendPackets(new S_SystemMessage("Usage: -speedtest haste|brave <code>"));
+		}
+	}
+
+	/** Toggle: Death Knight polymorph plus haste and bravery. */
+	public void cdk(L1PcInstance player) {
+		if (!Config.CDK_ENABLED) {
+			player.sendPackets(new S_SystemMessage("The -cdk command is disabled."));
+			return;
+		}
+		if (!canUseSpeedCommand(player)) {
+			return;
+		}
+		if (player.getTempCharGfx() == Config.CDK_POLY_ID) {
+			player.killSkillEffectTimer(SHAPE_CHANGE);
+			L1PolyMorph.undoPoly(player);
+			return;
+		}
+		L1PolyMorph.doPoly(player, Config.CDK_POLY_ID, Config.SPEED_BUFF_SECONDS,
+				L1PolyMorph.MORPH_BY_LOGIN);
+		if (player.getTempCharGfx() == Config.CDK_POLY_ID) {
+			speedBuff(player, true, true);
+		}
 	}
 
 	public void dkbuff(L1PcInstance player) {
